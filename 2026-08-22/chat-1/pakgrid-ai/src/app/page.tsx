@@ -25,7 +25,7 @@ const steps = [
   { icon: Brain,    label: "PREDICT", desc: "Forecast blackouts, peak tariffs, and occupancy patterns" },
   { icon: Target,   label: "DECIDE",  desc: "AI selects optimal action for each appliance" },
   { icon: Cpu,      label: "ACT",     desc: "Automatically shift loads, dim ACs, kill phantom power" },
-  { icon: PiggyBank,label: "SAVE",    desc: "Measure savings in real PKR — up to 50% bill reduction" },
+  { icon: PiggyBank,label: "SAVE",    desc: "Measure savings in real PKR — 20–30% bill reduction" },
 ];
 
 const features = [
@@ -129,7 +129,7 @@ export default function LandingPage() {
 
             <motion.p variants={fade(0.3)} className="text-muted text-lg max-w-xl mb-8 leading-relaxed">
               An AI energy agent for Pakistani homes that reduces bills by{" "}
-              <strong className="text-main">20–50%</strong>, handles peak-hour load, detects phantom
+              <strong className="text-main">20–30%</strong>, handles peak-hour load, detects phantom
               waste, and protects backup power — all autonomously on a{" "}
               <strong className="text-orange-electric">Rs. 3,300 ESP32</strong>.
             </motion.p>
@@ -137,7 +137,7 @@ export default function LandingPage() {
             {/* Key numbers */}
             <motion.div variants={fade(0.35)} className="flex flex-wrap gap-4 mb-8">
               {[
-                { v: "50%", label: "Bill Reduction" },
+                { v: "20–30%", label: "Bill Reduction" },
                 { v: "Rs. 3,300", label: "Hardware Cost" },
                 { v: "+2.1 hrs", label: "Backup Extended" },
               ].map((s) => (

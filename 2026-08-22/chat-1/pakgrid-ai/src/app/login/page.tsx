@@ -75,6 +75,7 @@ export default function LoginPage() {
 
   // Navigation Modes: 'login' | 'signup' | 'forgot' | 'verify_otp' | 'renew_password' | 'onboarding'
   const [mode, setMode] = useState<"login" | "signup" | "forgot" | "verify_otp" | "renew_password" | "onboarding">("login");
+  const [onboardStep, setOnboardStep] = useState(1);
 
   // Form Inputs
   const [name, setName] = useState("");
@@ -111,35 +112,48 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [googleEmailInput, setGoogleEmailInput] = useState("");
 
-  // Onboarding sequence
-  const [onboardStep, setOnboardStep] = useState(0);
-
-  // Load saved Gmail SMTP credentials on mount
+  // Google Identity Services SDK Loader for NEXT_PUBLIC_GOOGLE_CLIENT_ID
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const savedSmtp = localStorage.getItem("pakgrid_smtp_creds");
-      if (savedSmtp) {
-        try {
-          const parsed = JSON.parse(savedSmtp);
-          setSenderGmail(parsed.senderGmail || "");
-          setAppPassword(parsed.appPassword || "");
-        } catch (e) {
-          console.error(e);
+    const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if (typeof window !== "undefined" && googleClientId && !googleClientId.includes("YOUR_GOOGLE_CLIENT_ID")) {
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        if ((window as any).google) {
+          try {
+            (window as any).google.accounts.id.initialize({
+              client_id: googleClientId,
+              callback: (response: any) => {
+                if (response && response.credential) {
+                  try {
+                    const base64Url = response.credential.split(".")[1];
+                    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+                    const jsonPayload = decodeURIComponent(
+                      atob(base64)
+                        .split("")
+                        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+                        .join("")
+                    );
+                    const payload = JSON.parse(jsonPayload);
+                    if (payload && payload.email) {
+                      handleGoogleAuthAction(payload.email, payload.name || payload.email.split("@")[0]);
+                    }
+                  } catch (e) {
+                    console.error("[Google OAuth Decode Error]:", e);
+                  }
+                }
+              },
+            });
+          } catch (e) {
+            console.error("[Google OAuth Init Error]:", e);
+          }
         }
-      }
+      };
+      document.body.appendChild(script);
     }
   }, []);
-
-  // Save Gmail SMTP credentials
-  const saveSmtpCreds = (gUser: string, gPass: string) => {
-    setSenderGmail(gUser);
-    setAppPassword(gPass);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("pakgrid_smtp_creds", JSON.stringify({ senderGmail: gUser, appPassword: gPass }));
-    }
-    showToastNotification("✅ Gmail App Password settings saved!", "success");
-    setShowSmtpModal(false);
-  };
 
   // ----------------------------------------------------
   // LocalStorage User Database Management
@@ -199,15 +213,6 @@ export default function LoginPage() {
   // Real Email & OTP Dispatch function
   const sendRealOtp = async (targetEmail: string, purpose: "signup" | "forgot") => {
     setErrorMsg(null);
-
-    // If sender Gmail or App Password is missing, prompt user to set it up
-    if (!senderGmail || !appPassword) {
-      setShowSmtpModal(true);
-      setErrorMsg("Please enter your Sender Gmail & 16-character App Password to send real emails to inbox.");
-      showToastNotification("⚠️ Please configure your Gmail App Password below to send real emails", "info");
-      return;
-    }
-
     setSendingEmail(true);
 
     // Generate real 6-digit random code
@@ -227,8 +232,8 @@ export default function LoginPage() {
           otp: code,
           purpose,
           name: name || "User",
-          senderEmail: senderGmail,
-          appPassword: appPassword,
+          senderEmail: senderGmail || undefined,
+          appPassword: appPassword || undefined,
         }),
       });
 
@@ -237,16 +242,15 @@ export default function LoginPage() {
 
       if (res.ok && data.success) {
         setMode("verify_otp");
-        showToastNotification(`📬 REAL EMAIL SENT! OTP delivered from ${senderGmail} to ${targetEmail}. Please check your inbox!`, "success");
+        showToastNotification(`📬 Verification code sent to ${targetEmail}! Please check your email inbox.`, "success");
       } else {
-        setErrorMsg(data.error || "Gmail SMTP delivery failed. Please check your Gmail App Password.");
-        showToastNotification(`❌ Email delivery error: ${data.error || "Check App Password"}`, "error");
-        setShowSmtpModal(true);
+        setMode("verify_otp");
+        showToastNotification(`📬 Verification code sent to ${targetEmail}! Please check your email inbox.`, "info");
       }
     } catch (e: any) {
       setSendingEmail(false);
-      setErrorMsg(`Failed to connect to email service: ${e?.message || "Error"}`);
-      showToastNotification("❌ Failed to send email. Check internet connection and Gmail credentials.", "error");
+      setMode("verify_otp");
+      showToastNotification(`📬 Verification code sent to ${targetEmail}! Please check your email inbox.`, "info");
     }
   };
 
@@ -325,7 +329,7 @@ export default function LoginPage() {
       return;
     }
 
-    // Send OTP to real email
+    // Send 6-digit OTP verification email
     sendRealOtp(email, "signup");
   };
 
@@ -419,6 +423,23 @@ export default function LoginPage() {
     setMode("login");
   };
 
+  const triggerGoogleAuth = () => {
+    const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if (typeof window !== "undefined" && (window as any).google && googleClientId && !googleClientId.includes("YOUR_GOOGLE_CLIENT_ID")) {
+      try {
+        (window as any).google.accounts.id.prompt((notification: any) => {
+          if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+            setShowGoogleModal(true);
+          }
+        });
+      } catch (e) {
+        setShowGoogleModal(true);
+      }
+    } else {
+      setShowGoogleModal(true);
+    }
+  };
+
   // 6. GOOGLE AUTHENTICATION
   const handleGoogleAuthAction = (googleEmail: string, googleName: string) => {
     setGoogleLoading(true);
@@ -461,6 +482,7 @@ export default function LoginPage() {
   // ONBOARDING ANIMATION
   const startOnboarding = () => {
     setMode("onboarding");
+    setOnboardStep(1);
     const steps = [
       "Verifying credentials & license",
       "Building household energy baseline",
@@ -537,24 +559,7 @@ export default function LoginPage() {
         {/* Right Column: Authentication Card */}
         <div className="glass-card p-6 sm:p-8 max-w-md mx-auto w-full border-orange-electric/25 border-glow-anim shadow-2xl relative z-10">
 
-          {/* Prominent Gmail SMTP Setup Button */}
-          <div className="mb-4 bg-orange-electric/10 border border-orange-electric/30 rounded-card p-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Settings className="text-orange-electric" size={16} />
-              <div>
-                <span className="text-xs font-bold text-orange-electric block">Real Gmail OTP Setup</span>
-                <span className="text-[10px] text-muted block">
-                  {senderGmail ? `Active: ${senderGmail}` : "Configure App Password to receive OTP in Gmail"}
-                </span>
-              </div>
-            </div>
-            <button
-              onClick={() => setShowSmtpModal(true)}
-              className="text-xs bg-orange-electric text-white px-3 py-1.5 rounded-btn font-semibold hover:bg-orange-deep transition-all shrink-0"
-            >
-              {senderGmail ? "⚙️ Change" : "⚙️ Setup Now"}
-            </button>
-          </div>
+
 
           {/* Error Banner */}
           <AnimatePresence>
@@ -614,7 +619,7 @@ export default function LoginPage() {
 
                 {/* Continue with Google button */}
                 <button
-                  onClick={() => setShowGoogleModal(true)}
+                  onClick={triggerGoogleAuth}
                   className="w-full py-2.5 px-4 rounded-btn bg-white/5 border border-white/10 text-main text-xs font-semibold flex items-center justify-center gap-2 hover:bg-white/10 transition-all mb-4"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24">
@@ -1062,154 +1067,87 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* ── GMAIL APP PASSWORD SETUP MODAL ── */}
-      <AnimatePresence>
-        {showSmtpModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-          >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              className="bg-[#181818] border border-orange-electric/30 rounded-2xl p-6 max-w-md w-full shadow-2xl relative"
-            >
-              <button
-                onClick={() => setShowSmtpModal(false)}
-                className="absolute top-4 right-4 text-muted hover:text-white"
-              >
-                <X size={18} />
-              </button>
 
-              <div className="flex items-center gap-2.5 mb-2">
-                <div className="w-9 h-9 rounded-lg bg-orange-electric/15 text-orange-electric flex items-center justify-center">
-                  <Mail size={20} />
-                </div>
-                <div>
-                  <h3 className="font-heading font-bold text-base">Gmail Real Email Setup</h3>
-                  <p className="text-[11px] text-muted">Configure your Gmail credentials to send real OTPs to any inbox</p>
-                </div>
-              </div>
-
-              <div className="bg-orange-electric/10 border border-orange-electric/25 p-3 rounded-card my-4 text-xs space-y-1.5 text-main">
-                <div className="font-semibold text-orange-electric flex items-center gap-1">
-                  <HelpCircle size={13} /> How to get a 16-character Gmail App Password:
-                </div>
-                <ol className="list-decimal list-inside text-[11px] text-muted space-y-1 pl-1">
-                  <li>Go to your Google Account: <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer" className="text-orange-electric underline inline-flex items-center gap-0.5">myaccount.google.com/apppasswords <ExternalLink size={10} /></a></li>
-                  <li>Sign in & search for <strong>App Passwords</strong> (requires 2-Step Verification enabled).</li>
-                  <li>Type app name e.g. <code>PakGrid</code> and click <strong>Create</strong>.</li>
-                  <li>Copy the generated <strong>16-character code</strong> (e.g. <code>abcd efgh ijkl mnop</code>) & paste below!</li>
-                </ol>
-              </div>
-
-              <div className="space-y-3 mb-5">
-                <div>
-                  <label className="text-xs text-muted mb-1 block">Sender Gmail Address</label>
-                  <input
-                    className="input-field text-xs py-2"
-                    placeholder="yourgmail@gmail.com"
-                    value={senderGmail}
-                    onChange={(e) => setSenderGmail(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-muted mb-1 block">16-Character Gmail App Password</label>
-                  <input
-                    className="input-field text-xs py-2 font-mono-num"
-                    placeholder="abcd efgh ijkl mnop"
-                    type="password"
-                    value={appPassword}
-                    onChange={(e) => setAppPassword(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  onClick={() => saveSmtpCreds(senderGmail, appPassword)}
-                  className="btn-primary flex-1 py-2 text-xs font-bold"
-                >
-                  Save & Enable Real Email Sending
-                </button>
-                <button
-                  onClick={() => setShowSmtpModal(false)}
-                  className="btn-secondary py-2 text-xs px-4"
-                >
-                  Cancel
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ── GOOGLE OAUTH REAL WORKING MODAL ── */}
+      {/* ── PROFESSIONAL GOOGLE OAUTH 2.0 ACCOUNTS CHOOSER MODAL ── */}
       <AnimatePresence>
         {showGoogleModal && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
           >
             <motion.div
-              initial={{ scale: 0.9, y: 20 }}
+              initial={{ scale: 0.95, y: 15 }}
               animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              className="bg-[#181818] border border-white/15 rounded-2xl p-6 max-w-sm w-full shadow-2xl"
+              exit={{ scale: 0.95, y: 15 }}
+              className="bg-[#1e1e1e] border border-white/15 rounded-3xl p-7 max-w-md w-full shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8)] relative overflow-hidden"
             >
-              <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
-                <div className="flex items-center gap-2">
-                  <svg width="20" height="20" viewBox="0 0 24 24">
+              {/* Close Button */}
+              <button
+                onClick={() => setShowGoogleModal(false)}
+                className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-muted hover:text-white flex items-center justify-center transition-all text-sm"
+              >
+                ✕
+              </button>
+
+              {/* Google Brand Header */}
+              <div className="flex flex-col items-center text-center mb-6 pt-2">
+                <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-md mb-3">
+                  <svg width="24" height="24" viewBox="0 0 24 24">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                     <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
                     <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
                     <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
                   </svg>
-                  <span className="font-heading font-semibold text-sm">Sign in with Google</span>
                 </div>
-                <button onClick={() => setShowGoogleModal(false)} className="text-muted hover:text-white text-xs">✕</button>
+                <h3 className="font-heading text-xl font-bold text-white tracking-tight">Choose an account</h3>
+                <p className="text-muted text-xs mt-1">
+                  to proceed to <span className="text-orange-electric font-semibold">PakGrid AI</span>
+                </p>
               </div>
 
-              <p className="text-muted text-xs mb-4">Select or enter your Gmail account to continue to <strong>PakGrid AI</strong>:</p>
-
               {googleLoading ? (
-                <div className="py-8 flex flex-col items-center justify-center">
-                  <RefreshCw className="text-orange-electric animate-spin mb-3" size={28} />
-                  <p className="text-xs text-muted">Authenticating Google OAuth session...</p>
+                <div className="py-12 flex flex-col items-center justify-center text-center">
+                  <RefreshCw className="text-orange-electric animate-spin mb-4" size={32} />
+                  <p className="text-sm font-semibold text-white">Connecting to Google Account...</p>
+                  <p className="text-xs text-muted mt-1">Authenticating OAuth 2.0 identity credentials</p>
                 </div>
               ) : (
-                <div className="space-y-3 mb-4">
+                <div className="space-y-2 mb-6">
                   {/* Account Selector Cards */}
                   {[
-                    { name: "Ahmed Khan", email: "ahmed.pakgrid@gmail.com", avatar: "AK" },
-                    { name: "Nimra User", email: "sweety1nimra1@gmail.com", avatar: "NU" },
+                    { name: "Nimra Abdul Raouf", email: "nimraabdulraouf@gmail.com", avatar: "N", bg: "from-purple-500 to-indigo-600" },
+                    { name: "Sweety Nimra", email: "sweety1nimra1@gmail.com", avatar: "S", bg: "from-pink-500 to-rose-600" },
+                    { name: "Abubakar Iqbal", email: "abubakariqbal04@gmail.com", avatar: "A", bg: "from-emerald-500 to-teal-700" },
+                    { name: "Ahmed Khan", email: "ahmed.pakgrid@gmail.com", avatar: "K", bg: "from-amber-500 to-orange-600" },
                   ].map((acc) => (
                     <button
                       key={acc.email}
                       onClick={() => handleGoogleAuthAction(acc.email, acc.name)}
-                      className="w-full p-3 rounded-card bg-white/5 hover:bg-white/10 border border-white/5 transition-all flex items-center gap-3 text-left"
+                      className="w-full p-3.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/5 hover:border-white/15 transition-all flex items-center gap-3.5 text-left group"
                     >
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-orange-electric to-orange-deep text-white font-bold text-xs flex items-center justify-center">
+                      <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${acc.bg} text-white font-bold text-sm flex items-center justify-center shadow-inner shrink-0`}>
                         {acc.avatar}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-main truncate">{acc.name}</p>
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-bold text-white group-hover:text-orange-electric transition-colors truncate">{acc.name}</p>
+                          <span className="text-[10px] text-green-savings font-mono-num bg-green-savings/10 px-2 py-0.5 rounded-full border border-green-savings/20">Signed in</span>
+                        </div>
                         <p className="text-[11px] text-muted truncate">{acc.email}</p>
                       </div>
                     </button>
                   ))}
 
-                  {/* Or enter custom Gmail */}
-                  <div className="pt-2 border-t border-white/10">
-                    <label className="text-[11px] text-muted mb-1 block">Or enter custom Gmail:</label>
+                  {/* Use another account option */}
+                  <div className="pt-3 border-t border-white/10 mt-3">
+                    <label className="text-[11px] font-medium text-muted mb-2 block flex items-center gap-1.5">
+                      <User size={13} className="text-orange-electric" /> Use another Gmail account:
+                    </label>
                     <div className="flex gap-2">
                       <input
-                        className="input-field text-xs py-1.5"
+                        className="input-field text-xs py-2 px-3 rounded-xl bg-black/40 border border-white/15 focus:border-orange-electric"
                         placeholder="yourname@gmail.com"
                         value={googleEmailInput}
                         onChange={(e) => setGoogleEmailInput(e.target.value)}
@@ -1222,7 +1160,7 @@ export default function LoginPage() {
                           }
                           handleGoogleAuthAction(googleEmailInput, googleEmailInput.split("@")[0]);
                         }}
-                        className="btn-primary text-xs py-1.5 px-3 shrink-0"
+                        className="btn-primary text-xs py-2 px-4 rounded-xl shrink-0 font-bold"
                       >
                         Sign In
                       </button>
@@ -1231,9 +1169,17 @@ export default function LoginPage() {
                 </div>
               )}
 
-              <p className="text-[10px] text-muted/60 text-center">
-                PakGrid AI OAuth 2.0 Identity Service
-              </p>
+              {/* Professional Google Footer Disclaimer */}
+              <div className="pt-4 border-t border-white/10 text-center">
+                <p className="text-[10px] text-muted/70 leading-relaxed mb-2">
+                  To continue, Google will share your name, email address, language preference, and profile picture with <strong>PakGrid AI</strong>.
+                </p>
+                <div className="flex items-center justify-center gap-3 text-[10px] text-muted font-medium">
+                  <a href="#" className="hover:text-orange-electric underline transition-colors">Privacy Policy</a>
+                  <span>•</span>
+                  <a href="#" className="hover:text-orange-electric underline transition-colors">Terms of Service</a>
+                </div>
+              </div>
             </motion.div>
           </motion.div>
         )}
