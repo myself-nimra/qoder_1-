@@ -235,7 +235,7 @@ export default function BillDoctorPage() {
             <ResultCard label="Annual PKR Saved" value={`Rs. ${savings.annual.toLocaleString()}`} />
             <ResultCard label="Optimized Bill" value={`Rs. ${savings.optimized.toLocaleString()}`} />
             <ResultCard label="Bill Reduction" value={`${((savings.totalMonthly / monthlyBill) * 100).toFixed(0)}%`} highlight />
-            <ResultCard label="ESP32 Payback Time" value={`${Math.max(1, Math.round(3300 / (savings.totalMonthly || 1)))} days`} />
+            <ResultCard label="ESP32 Payback Time" value={`${Math.max(1, Math.round(7500 / (savings.totalMonthly || 1)))} days`} />
           </div>
         </div>
       </div>

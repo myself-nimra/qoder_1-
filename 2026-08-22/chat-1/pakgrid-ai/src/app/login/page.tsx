@@ -551,7 +551,7 @@ export default function LoginPage() {
             </div>
             <div className="glass-card p-3 text-center">
               <div className="text-xs text-muted">Edge Microchip</div>
-              <div className="font-mono-num font-bold text-orange-electric text-base">Rs. 3,300 ESP32</div>
+              <div className="font-mono-num font-bold text-orange-electric text-base">Rs. 7-8K ESP32</div>
             </div>
           </div>
         </div>

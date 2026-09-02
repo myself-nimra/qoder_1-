@@ -77,7 +77,7 @@ export default function HardwarePage() {
           { label: "Current Sensor", status: "ACS712 Active", icon: Activity, color: "green-savings" },
           { label: "Relay Module", status: "4-Channel Ready", icon: ToggleLeft, color: "green-savings" },
           { label: "Cloud Sync", status: "18ms Latency", icon: Wifi, color: "green-savings" },
-          { label: "Hardware Cost", status: "PKR 3,300 Total", icon: DollarSign, color: "ai" },
+          { label: "Hardware Cost", status: "PKR 7-8K Total", icon: DollarSign, color: "ai" },
         ].map((s) => (
           <div key={s.label} className="glass-card p-3.5 flex items-center gap-3 hover-lift">
             <div className={`w-9 h-9 rounded-xl bg-${s.color}/10 flex items-center justify-center shrink-0`}>
@@ -193,11 +193,11 @@ export default function HardwarePage() {
         <h3 className="font-heading font-semibold mb-4">Bill of Materials (Edge Deployment BOM)</h3>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-center">
           {[
-            { item: "ESP32 Dev Board", cost: "Rs. 1,200" },
-            { item: "ACS712 Sensor", cost: "Rs. 350" },
-            { item: "4-Ch Relay Module", cost: "Rs. 450" },
-            { item: "5V Power Module", cost: "Rs. 500" },
-            { item: "Din-Rail Enclosure", cost: "Rs. 800" },
+            { item: "ESP32 Dev Board", cost: "Rs. 3,000" },
+            { item: "ACS712 Sensor", cost: "Rs. 1,000" },
+            { item: "4-Ch Relay Module", cost: "Rs. 1,000" },
+            { item: "5V Power Module", cost: "Rs. 1,000" },
+            { item: "Din-Rail Enclosure", cost: "Rs. 1,500" },
           ].map((h) => (
             <div key={h.item} className="bg-bg-surface rounded-card p-3 border border-white/5">
               <p className="text-xs text-muted mb-1">{h.item}</p>
@@ -210,7 +210,7 @@ export default function HardwarePage() {
             <span className="text-sm font-bold text-main">Total Hardware Cost</span>
             <p className="text-xs text-muted">Scalable edge deployment for standard Pakistani households</p>
           </div>
-          <span className="font-mono-num font-bold text-green-savings text-2xl">Rs. 3,300</span>
+          <span className="font-mono-num font-bold text-green-savings text-2xl">Rs. 7,500</span>
         </div>
       </div>
     </div>

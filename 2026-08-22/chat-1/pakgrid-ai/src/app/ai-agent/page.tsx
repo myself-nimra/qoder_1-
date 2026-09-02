@@ -38,6 +38,7 @@ export default function AIAgentPage() {
   const [applianceStates, setApplianceStates] = useState<Record<string, boolean>>({
     ac: true, fridge: true, fan: true, tv: true, pump: false,
   });
+  const [recommendationStatus, setRecommendationStatus] = useState<"pending" | "accepted" | "rejected">("pending");
 
   const killPhantom = async () => {
     setKilling(true);
@@ -134,13 +135,22 @@ export default function AIAgentPage() {
               <p className="text-green-savings font-mono-num font-medium mt-3">Estimated saving: Rs. 480/month</p>
             </div>
 
-            <div className="flex gap-3">
-              <button className="btn-primary text-sm py-2 px-5">Accept</button>
-              <button className="btn-secondary text-sm py-2 px-5">Reject</button>
-              <button className="text-sm py-2 px-5 rounded-btn bg-orange-electric/15 text-orange-electric border border-orange-electric/30 font-medium hover:bg-orange-electric/25 transition-colors">
-                Automate
-              </button>
-            </div>
+            {recommendationStatus === "pending" ? (
+              <div className="flex gap-3">
+                <button onClick={() => setRecommendationStatus("accepted")} className="btn-primary text-sm py-2 px-5">Accept</button>
+                <button onClick={() => setRecommendationStatus("rejected")} className="btn-secondary text-sm py-2 px-5">Reject</button>
+                <button className="text-sm py-2 px-5 rounded-btn bg-orange-electric/15 text-orange-electric border border-orange-electric/30 font-medium hover:bg-orange-electric/25 transition-colors">
+                  Automate
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-sm">
+                <CheckCircle size={16} className={recommendationStatus === "accepted" ? "text-green-savings" : "text-muted"} />
+                <span className={recommendationStatus === "accepted" ? "text-green-savings" : "text-muted"}>
+                  Recommendation {recommendationStatus}
+                </span>
+              </div>
+            )}
           </motion.div>
 
           {/* AI Reasoning Chips */}
