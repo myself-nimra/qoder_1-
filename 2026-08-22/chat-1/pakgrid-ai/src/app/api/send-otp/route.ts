@@ -77,11 +77,28 @@ export async function POST(request: Request) {
 
     // Check for SMTP credentials in environment variables or request body
     const smtpHost = process.env.SMTP_HOST || "smtp.gmail.com";
-    const smtpPort = Number(process.env.SMTP_PORT) || 587;
-    const smtpUser = (senderEmail || process.env.SMTP_USER || process.env.GMAIL_USER || "").trim();
-    const smtpPass = (appPassword || process.env.SMTP_PASS || process.env.GMAIL_PASS || process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
+    const smtpPort = Number(process.env.SMTP_PORT) || 465;
+    const smtpUser = (
+      senderEmail ||
+      process.env.SMTP_USERNAME ||
+      process.env.SMTP_USER ||
+      process.env.GMAIL_USER ||
+      ""
+    ).trim();
+    const smtpPass = (
+      appPassword ||
+      process.env.SMTP_PASSWORD ||
+      process.env.SMTP_PASS ||
+      process.env.GMAIL_APP_PASSWORD ||
+      process.env.GMAIL_PASS ||
+      ""
+    ).replace(/\s+/g, "");
 
-    const isPlaceholder = !smtpUser || smtpUser === "your_email@gmail.com" || !smtpPass || smtpPass === "your_16_character_app_password";
+    const isPlaceholder =
+      !smtpUser ||
+      smtpUser === "your_email@gmail.com" ||
+      !smtpPass ||
+      smtpPass === "your_16_character_app_password";
 
     if (isPlaceholder) {
       console.warn("[PakGrid SMTP Error] SMTP credentials are not configured in .env");
